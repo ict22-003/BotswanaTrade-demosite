@@ -43,7 +43,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      res.json({ success: true, portfolioId: portfolio.id });
+      res.json({ success: true, portfolioId: portfolio?.id });
     } catch (error) {
       console.error("Error initializing data:", error);
       res.status(500).json({ message: "Failed to initialize data" });
@@ -126,7 +126,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Validate sufficient funds for BUY orders
       if (orderData.orderType === 'BUY') {
-        const cashBalance = parseFloat(portfolio.cashBalance);
+        const cashBalance = parseFloat(portfolio.cashBalance || "0");
         if (cashBalance < finalCost) {
           return res.status(400).json({ message: "Insufficient funds" });
         }
@@ -146,7 +146,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userId,
         portfolioId: portfolio.id,
         price: price.toString(),
-        totalCost: finalCost.toString(),
         commission: commission.toString(),
       });
 
@@ -358,7 +357,7 @@ async function initializeBSEStocks() {
 }
 
 async function initializeBrokers() {
-  const brokers = [
+  const brokerData = [
     {
       id: 'stockbrokers-botswana',
       name: 'Stockbrokers Botswana',
@@ -379,18 +378,10 @@ async function initializeBrokers() {
     },
   ];
 
-  for (const brokerData of brokers) {
-    try {
-      const existingBroker = await storage.getBrokers();
-      const brokerExists = existingBroker.some(b => b.id === brokerData.id);
-      
-      if (!brokerExists) {
-        // Insert broker manually since we don't have upsertBroker method
-        // This would need to be implemented in storage if brokers can be updated
-      }
-    } catch (error) {
-      console.error(`Error initializing broker ${brokerData.name}:`, error);
-    }
+  try {
+    await storage.initializeBrokers(brokerData);
+  } catch (error) {
+    console.error('Error initializing brokers:', error);
   }
 }
 
@@ -429,8 +420,8 @@ async function executeOrder(orderId: string, executedPrice: number, executedQuan
       }
 
       // Deduct cash
-      const newCashBalance = parseFloat(portfolio.cashBalance) - parseFloat(order.totalCost);
-      await storage.updatePortfolioValue(portfolio.id, parseFloat(portfolio.totalValue), parseFloat(portfolio.totalCost));
+      const newCashBalance = parseFloat(portfolio.cashBalance || "0") - parseFloat(order.totalCost || "0");
+      await storage.updatePortfolioValue(portfolio.id, parseFloat(portfolio.totalValue || "0"), parseFloat(portfolio.totalCost || "0"));
     } else if (order.orderType === 'SELL') {
       // Remove from holdings
       const existingHolding = await storage.getHolding(portfolio.id, order.stockId);
@@ -446,9 +437,9 @@ async function executeOrder(orderId: string, executedPrice: number, executedQuan
       }
 
       // Add cash
-      const proceeds = (executedPrice * executedQuantity) - parseFloat(order.commission);
-      const newCashBalance = parseFloat(portfolio.cashBalance) + proceeds;
-      await storage.updatePortfolioValue(portfolio.id, parseFloat(portfolio.totalValue), parseFloat(portfolio.totalCost));
+      const proceeds = (executedPrice * executedQuantity) - parseFloat(order.commission || "0");
+      const newCashBalance = parseFloat(portfolio.cashBalance || "0") + proceeds;
+      await storage.updatePortfolioValue(portfolio.id, parseFloat(portfolio.totalValue || "0"), parseFloat(portfolio.totalCost || "0"));
     }
   } catch (error) {
     console.error('Error executing order:', error);

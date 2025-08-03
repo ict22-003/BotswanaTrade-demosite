@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -20,24 +20,24 @@ export default function TradingDashboard() {
   const [selectedBroker, setSelectedBroker] = useState<string>("");
 
   // Fetch stocks
-  const { data: stocks = [], isLoading: stocksLoading } = useQuery({
+  const { data: stocks = [], isLoading: stocksLoading } = useQuery<Stock[]>({
     queryKey: ["/api/stocks"],
   });
 
   // Fetch brokers
-  const { data: brokers = [] } = useQuery({
+  const { data: brokers = [] } = useQuery<any[]>({
     queryKey: ["/api/brokers"],
   });
 
   // Fetch portfolio
-  const { data: portfolio } = useQuery({
+  const { data: portfolio } = useQuery<any>({
     queryKey: ["/api/portfolio"],
   });
 
   // Set default selected stock
-  React.useEffect(() => {
-    if (stocks.length > 0 && !selectedStock) {
-      setSelectedStock(stocks.find((s: Stock) => s.symbol === 'LETSHEGO') || stocks[0]);
+  useEffect(() => {
+    if ((stocks as Stock[]).length > 0 && !selectedStock) {
+      setSelectedStock((stocks as Stock[]).find((s: Stock) => s.symbol === 'LETSHEGO') || (stocks as Stock[])[0]);
     }
   }, [stocks, selectedStock]);
 

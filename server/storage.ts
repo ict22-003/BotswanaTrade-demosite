@@ -59,6 +59,7 @@ export interface IStorage {
   
   // Broker operations
   getBrokers(): Promise<Broker[]>;
+  initializeBrokers(brokerData: any[]): Promise<void>;
   
   // Market operations
   updateStockPrice(stockId: string, price: number): Promise<void>;
@@ -154,11 +155,19 @@ export class DatabaseStorage implements IStorage {
 
   // Holdings operations
   async getHoldings(portfolioId: string): Promise<HoldingWithStock[]> {
-    return await db
-      .select()
+    const results = await db
+      .select({
+        holding: holdings,
+        stock: stocks,
+      })
       .from(holdings)
       .innerJoin(stocks, eq(holdings.stockId, stocks.id))
       .where(eq(holdings.portfolioId, portfolioId));
+    
+    return results.map(result => ({
+      ...result.holding,
+      stock: result.stock,
+    }));
   }
 
   async getHolding(portfolioId: string, stockId: string): Promise<Holding | undefined> {
@@ -207,18 +216,26 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getUserOrders(userId: string, status?: string): Promise<OrderWithStock[]> {
-    let query = db
-      .select()
-      .from(orders)
-      .innerJoin(stocks, eq(orders.stockId, stocks.id))
-      .where(eq(orders.userId, userId))
-      .orderBy(desc(orders.createdAt));
-
+    let whereConditions = [eq(orders.userId, userId)];
+    
     if (status) {
-      query = query.where(and(eq(orders.userId, userId), eq(orders.status, status)));
+      whereConditions.push(eq(orders.status, status));
     }
 
-    return await query;
+    const results = await db
+      .select({
+        order: orders,
+        stock: stocks,
+      })
+      .from(orders)
+      .innerJoin(stocks, eq(orders.stockId, stocks.id))
+      .where(and(...whereConditions))
+      .orderBy(desc(orders.createdAt));
+    
+    return results.map(result => ({
+      ...result.order,
+      stock: result.stock,
+    }));
   }
 
   async getOrder(id: string): Promise<Order | undefined> {
@@ -271,6 +288,19 @@ export class DatabaseStorage implements IStorage {
   // Broker operations
   async getBrokers(): Promise<Broker[]> {
     return await db.select().from(brokers).where(eq(brokers.isActive, true));
+  }
+
+  async initializeBrokers(brokerData: any[]): Promise<void> {
+    for (const broker of brokerData) {
+      try {
+        await db
+          .insert(brokers)
+          .values(broker)
+          .onConflictDoNothing();
+      } catch (error) {
+        console.error(`Error inserting broker ${broker.name}:`, error);
+      }
+    }
   }
 
   // Market operations
