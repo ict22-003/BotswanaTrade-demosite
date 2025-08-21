@@ -31,6 +31,10 @@ export const users = pgTable("users", {
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
+  // 2FA fields (non-breaking defaults)
+  twoFactorEnabled: boolean("two_factor_enabled").default(false),
+  totpSecret: varchar("totp_secret"),
+  twoFactorVerifiedAt: timestamp("two_factor_verified_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
